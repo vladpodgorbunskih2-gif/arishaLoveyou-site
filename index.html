@@ -1,1 +1,664 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Секретное сообщение</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    background: #000;
+    color: #fff;
+    font-family: 'Courier New', Courier, monospace;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
 
+  /* --- ЭКРАН 1 --- */
+  #terminal {
+    width: 100%;
+    max-width: 600px;
+    padding: 24px;
+    text-align: left;
+  }
+  .line {
+    font-size: 18px;
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+  .pink-text {
+    color: #ff66b2;
+    text-shadow: 0 0 8px rgba(255, 102, 178, 0.7);
+  }
+  .green-text {
+    color: #4dff88;
+    text-shadow: 0 0 8px rgba(77, 255, 136, 0.7);
+  }
+  .info-text {
+    color: #ddd;
+    margin-top: 26px;
+    font-size: 16px;
+    font-style: italic;
+  }
+  .info-text::before {
+    content: "> ";
+    color: #888;
+    font-style: normal;
+  }
+  .secret-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: #7a1c4b;
+    border: 1px solid #d13b81;
+    color: #fff;
+    padding: 14px 24px;
+    font-size: 15px;
+    font-family: inherit;
+    font-weight: bold;
+    letter-spacing: 2px;
+    cursor: pointer;
+    margin-top: 24px;
+    transition: 0.3s;
+    box-shadow: 0 0 15px rgba(209, 59, 129, 0.4);
+  }
+  .secret-btn:hover,
+  .secret-btn:active {
+    background: #a82468;
+    box-shadow: 0 0 25px rgba(209, 59, 129, 0.8);
+    transform: scale(1.03);
+  }
+  .hint {
+    margin-top: 20px;
+    color: #888;
+    font-size: 13px;
+  }
+
+  /* --- ЭКРАН 2 --- */
+  #love-screen {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    display: none;
+    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Фоновая аура в форме сердца */
+  #heart-aura {
+    position: absolute;
+    width: min(88vw, 88vh);
+    height: min(88vw, 88vh);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+  }
+  #heart-aura.visible {
+    opacity: 1;
+  }
+  #heart-aura.beating {
+    animation: auraBeat 2.4s ease-in-out infinite;
+  }
+  #heart-aura svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: blur(18px);
+  }
+  @keyframes auraBeat {
+    0%, 100% { transform: scale(1); opacity: 0.85; }
+    12% { transform: scale(1.06); opacity: 1; }
+    24% { transform: scale(1); opacity: 0.85; }
+    36% { transform: scale(1.04); opacity: 0.95; }
+    50% { transform: scale(1); opacity: 0.85; }
+  }
+
+  /* Canvas для парящих сердец и частиц */
+  #bg-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  #heart-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    will-change: transform;
+  }
+  #heart-container.beating {
+    animation: heartbeat 2.4s ease-in-out infinite;
+  }
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    12% { transform: scale(1.045); }
+    24% { transform: scale(1); }
+    36% { transform: scale(1.03); }
+    50% { transform: scale(1); }
+  }
+
+  .love-word {
+    position: absolute;
+    font-family: 'Courier New', monospace;
+    font-weight: bold;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+    animation: popIn 0.45s ease-out forwards;
+  }
+
+  @keyframes popIn {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.6);
+    }
+    100% {
+      opacity: var(--opacity, 0.95);
+      transform: translate(-50%, -50%) scale(1);
+    }
+  }
+
+  #love-screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(255, 60, 120, 0.10) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 3;
+  }
+</style>
+</head>
+<body>
+
+  <div id="terminal">
+    <div class="line pink-text">[system] Initializing heart.PROTOCOL_v2.0...</div>
+    <div class="line">
+      <span style="color:#fff">[status]</span>
+      <span class="green-text"> READY</span>
+    </div>
+    <div class="info-text">Секретное сообщение для тебя, открой его</div>
+    <button class="secret-btn" id="openBtn">🔒 СЕКРЕТНОЕ СООБЩЕНИЕ</button>
+    <div class="hint">(или просто нажми в любом месте)</div>
+  </div>
+
+  <div id="love-screen">
+    <!-- Фоновая аура-сердце -->
+    <div id="heart-aura">
+      <svg viewBox="-20 -22 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="auraGrad" cx="50%" cy="45%" r="55%">
+            <stop offset="0%" stop-color="#ff4d94" stop-opacity="0.45"/>
+            <stop offset="45%" stop-color="#d9266b" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#660022" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <path d="M0,14 C-14,4 -18,-6 -12,-13 C-6,-19 0,-13 0,-8 C0,-13 6,-19 12,-13 C18,-6 14,4 0,14 Z"
+              fill="url(#auraGrad)"/>
+      </svg>
+    </div>
+
+    <!-- Canvas с парящими сердцами -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Слова в форме сердца -->
+    <div id="heart-container"></div>
+  </div>
+
+<script>
+  const terminal = document.getElementById('terminal');
+  const loveScreen = document.getElementById('love-screen');
+  const heartContainer = document.getElementById('heart-container');
+  const openBtn = document.getElementById('openBtn');
+  const heartAura = document.getElementById('heart-aura');
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const shortPhrases = [
+    "사랑해", "사랑해", "我爱你", "أحبك", "Ti amo",
+    "Te amo", "Je t'aime", "Σ' αγαπώ", "愛してる", "ฉันรักเธอ"
+  ];
+
+  // Украинская фраза удалена
+  const mediumPhrases = [
+    "Я тебя люблю", "I love you", "Eu te amo",
+    "Ich liebe dich", "Seni seviyorum", "Kocham cię",
+    "Anh yêu em", "Ik hou van jou", "Aku cinta kamu",
+    "Jag älskar dig"
+  ];
+
+  const longPhrases = [
+    "Я тебя люблю", "Jag älskar dig", "Anh yêu em",
+    "मैं तुमसे प्यार करता हूँ", "मैं तुमसे प्यार करती हूँ"
+  ];
+
+  let started = false;
+
+  // ====== CANVAS ФОН ======
+  let cw = window.innerWidth;
+  let ch = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas() {
+    cw = window.innerWidth;
+    ch = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = cw * dpr;
+    canvas.height = ch * dpr;
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  function createHeartSprite(coreColor, glowColor) {
+    const size = 64;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    g.translate(size / 2, size / 2);
+
+    function drawHeart(scale) {
+      g.beginPath();
+      g.moveTo(0, 13 * scale);
+      g.bezierCurveTo(-26 * scale, -8 * scale, -13 * scale, -28 * scale, 0, -11 * scale);
+      g.bezierCurveTo(13 * scale, -28 * scale, 26 * scale, -8 * scale, 0, 13 * scale);
+      g.closePath();
+    }
+
+    g.shadowColor = glowColor;
+    g.shadowBlur = 18;
+    g.fillStyle = coreColor;
+    drawHeart(1);
+    g.fill();
+
+    g.shadowBlur = 8;
+    g.fill();
+    return c;
+  }
+
+  const sprites = [
+    createHeartSprite('rgba(255, 102, 178, 0.9)', 'rgba(255, 60, 140, 0.9)'),
+    createHeartSprite('rgba(255, 51, 102, 0.9)', 'rgba(255, 20, 60, 0.9)'),
+    createHeartSprite('rgba(255, 153, 204, 0.85)', 'rgba(255, 102, 178, 0.8)')
+  ];
+
+  let particles = [];
+  let ambientHearts = [];
+  let burstParticles = [];
+  let animFrameId = null;
+  let canvasActive = false;
+
+  function spawnAmbientHeart(initial = false) {
+    const sprite = sprites[Math.floor(Math.random() * sprites.length)];
+    const size = 10 + Math.random() * 34;
+    const x = Math.random() * cw;
+    const y = initial ? Math.random() * ch : ch + size + Math.random() * 40;
+
+    ambientHearts.push({
+      x,
+      y,
+      size,
+      sprite,
+      speedY: 0.25 + Math.random() * 0.75,
+      driftAmp: 12 + Math.random() * 32,
+      driftFreq: 0.0006 + Math.random() * 0.0012,
+      phase: Math.random() * Math.PI * 2,
+      rot: (Math.random() - 0.5) * 0.4,
+      rotSpeed: (Math.random() - 0.5) * 0.006,
+      alpha: 0.08 + Math.random() * 0.22
+    });
+  }
+
+  function spawnBokeh(initial = false) {
+    particles.push({
+      x: Math.random() * cw,
+      y: initial ? Math.random() * ch : ch + Math.random() * 30,
+      r: 0.7 + Math.random() * 2.0,
+      speedY: 0.15 + Math.random() * 0.45,
+      driftAmp: 6 + Math.random() * 14,
+      driftFreq: 0.0008 + Math.random() * 0.0015,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.12 + Math.random() * 0.35,
+      isRed: Math.random() < 0.35
+    });
+  }
+
+  function spawnBurst(count = 34) {
+    const cx = cw / 2;
+    const cy = ch / 2;
+    const scale = Math.min(cw / 37, ch / 37);
+
+    for (let i = 0; i < count; i++) {
+      const t = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+      const p = heartPoint(t);
+      const startX = cx + p.x * 0.92 * scale;
+      const startY = cy + p.y * 0.92 * scale;
+
+      const angle = Math.atan2(startY - cy, startX - cx) + (Math.random() - 0.5) * 0.5;
+      const speed = 0.6 + Math.random() * 1.8;
+
+      burstParticles.push({
+        x: startX,
+        y: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 0.3,
+        size: 8 + Math.random() * 14,
+        sprite: sprites[Math.floor(Math.random() * sprites.length)],
+        life: 1,
+        decay: 0.008 + Math.random() * 0.010,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.04
+      });
+    }
+  }
+
+  function initBackground() {
+    ambientHearts = [];
+    particles = [];
+    burstParticles = [];
+
+    for (let i = 0; i < 26; i++) spawnAmbientHeart(true);
+    for (let i = 0; i < 55; i++) spawnBokeh(true);
+
+    if (!canvasActive) {
+      canvasActive = true;
+      animateCanvas();
+    }
+  }
+
+  function animateCanvas() {
+    if (!canvasActive) return;
+    ctx.clearRect(0, 0, cw, ch);
+
+    const time = performance.now();
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.y -= p.speedY;
+      const x = p.x + Math.sin(time * p.driftFreq + p.phase) * p.driftAmp;
+
+      ctx.beginPath();
+      ctx.arc(x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.isRed
+        ? `rgba(255, 70, 110, ${p.alpha})`
+        : `rgba(255, 140, 195, ${p.alpha})`;
+      ctx.shadowColor = p.isRed ? 'rgba(255, 50, 90, 0.8)' : 'rgba(255, 110, 175, 0.8)';
+      ctx.shadowBlur = 8;
+      ctx.fill();
+
+      if (p.y < -10) {
+        particles.splice(i, 1);
+        spawnBokeh(false);
+      }
+    }
+    ctx.shadowBlur = 0;
+
+    for (let i = ambientHearts.length - 1; i >= 0; i--) {
+      const h = ambientHearts[i];
+      h.y -= h.speedY;
+      h.rot += h.rotSpeed;
+      const x = h.x + Math.sin(time * h.driftFreq + h.phase) * h.driftAmp;
+
+      let fade = 1;
+      if (h.y > ch - 120) fade = Math.max(0, (ch - h.y) / 120);
+      if (h.y < 140) fade = Math.max(0, h.y / 140);
+
+      ctx.save();
+      ctx.globalAlpha = h.alpha * fade;
+      ctx.translate(x, h.y);
+      ctx.rotate(h.rot);
+      ctx.drawImage(h.sprite, -h.size / 2, -h.size / 2, h.size, h.size);
+      ctx.restore();
+
+      if (h.y < -h.size) {
+        ambientHearts.splice(i, 1);
+        spawnAmbientHeart(false);
+      }
+    }
+
+    for (let i = burstParticles.length - 1; i >= 0; i--) {
+      const b = burstParticles[i];
+      b.x += b.vx;
+      b.y += b.vy;
+      b.vy += 0.012;
+      b.vx *= 0.992;
+      b.vy *= 0.992;
+      b.rot += b.rotSpeed;
+      b.life -= b.decay;
+
+      if (b.life <= 0) {
+        burstParticles.splice(i, 1);
+        continue;
+      }
+
+      ctx.save();
+      ctx.globalAlpha = b.life * 0.75;
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rot);
+      const s = b.size * (0.7 + b.life * 0.5);
+      ctx.drawImage(b.sprite, -s / 2, -s / 2, s, s);
+      ctx.restore();
+    }
+
+    animFrameId = requestAnimationFrame(animateCanvas);
+  }
+
+  // ====== ГЕНЕРАЦИЯ СЕРДЦА ИЗ СЛОВ ======
+  function heartPoint(t) {
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    return { x, y: y - 2.55 };
+  }
+
+  function pickPhrase(isNarrow) {
+    if (isNarrow) {
+      return shortPhrases[Math.floor(Math.random() * shortPhrases.length)];
+    }
+    const r = Math.random();
+    if (r < 0.45) return mediumPhrases[Math.floor(Math.random() * mediumPhrases.length)];
+    if (r < 0.75) return shortPhrases[Math.floor(Math.random() * shortPhrases.length)];
+    return longPhrases[Math.floor(Math.random() * longPhrases.length)];
+  }
+
+  function buildHeart() {
+    heartContainer.innerHTML = '';
+    heartContainer.classList.remove('beating');
+
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    const scale = Math.min(width / 37, height / 37);
+    const baseFont = Math.max(9.5, Math.min(16, scale * 1.12));
+
+    const placedBoxes = [];
+    const placedElements = [];
+
+    function tryPlace(px, py, phrase, fontSize, isEdge) {
+      const el = document.createElement('div');
+      el.className = 'love-word';
+      el.textContent = phrase;
+      el.style.fontSize = fontSize.toFixed(1) + 'px';
+      el.style.left = px.toFixed(1) + 'px';
+      el.style.top = py.toFixed(1) + 'px';
+      el.style.visibility = 'hidden';
+      heartContainer.appendChild(el);
+
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+
+      const padX = isEdge ? 7 : 4;
+      const padY = isEdge ? 4 : 1.8;
+
+      const box = {
+        left: px - w / 2 - padX,
+        right: px + w / 2 + padX,
+        top: py - h / 2 - padY,
+        bottom: py + h / 2 + padY,
+        px, py
+      };
+
+      for (const b of placedBoxes) {
+        if (!(box.right < b.left || box.left > b.right || box.bottom < b.top || box.top > b.bottom)) {
+          el.remove();
+          return false;
+        }
+      }
+
+      if (box.left < 2 || box.right > width - 2 || box.top < 2 || box.bottom > height - 2) {
+        el.remove();
+        return false;
+      }
+
+      placedBoxes.push(box);
+      el.style.visibility = 'visible';
+
+      // Цвета: по контуру — КРАСНЫЙ, внутри — РОЗОВЫЙ
+      let hue, sat, light;
+      if (isEdge) {
+        hue = 355 + Math.random() * 10;
+        sat = 95 + Math.random() * 5;
+        light = 50 + Math.random() * 12;
+      } else {
+        hue = 332 + Math.random() * 22;
+        sat = 85 + Math.random() * 15;
+        light = 64 + Math.random() * 18;
+      }
+
+      el.style.color = `hsl(${hue}, ${sat}%, ${light}%)`;
+      el.style.textShadow =
+        `0 0 8px hsla(${hue}, 100%, ${Math.max(45, light - 5)}%, 0.9), ` +
+        `0 0 18px hsla(${hue}, 100%, 55%, 0.55)`;
+
+      const opacity = isEdge ? (0.85 + Math.random() * 0.15) : (0.75 + Math.random() * 0.25);
+      el.style.setProperty('--opacity', Math.min(1, opacity).toFixed(2));
+
+      placedElements.push({ el, px, py });
+      return true;
+    }
+
+    // 1. Контур сердца — красные слова
+    const outlineCount = 38;
+    for (let i = 0; i < outlineCount; i++) {
+      const t = (i / outlineCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.05;
+      const r = 0.95 + Math.random() * 0.05;
+      const p = heartPoint(t);
+
+      const px = width / 2 + p.x * r * scale;
+      const py = height / 2 + p.y * r * scale;
+
+      const isNarrow = Math.abs(p.x * r) < 4.5;
+      const phrase = pickPhrase(isNarrow);
+      const lengthFactor = Math.max(0.72, 1.12 - phrase.length * 0.02);
+      const size = baseFont * lengthFactor * 0.9;
+
+      tryPlace(px, py, phrase, size, true);
+    }
+
+    // 2. Внутри — розовые слова
+    const targetInner = 135;
+    let placedInner = 0;
+    let attempts = 0;
+    const maxAttempts = 4000;
+
+    while (placedInner < targetInner && attempts < maxAttempts) {
+      attempts++;
+
+      const mode = Math.random();
+      let t, r;
+
+      if (mode < 0.42) {
+        const rightSide = Math.random() < 0.5;
+        if (rightSide) {
+          t = (0.20 + Math.random() * 0.72) * Math.PI;
+        } else {
+          t = (1.08 + Math.random() * 0.72) * Math.PI;
+        }
+        r = 0.26 + Math.random() * 0.62;
+      } else if (mode < 0.78) {
+        const rightSide = Math.random() < 0.5;
+        if (rightSide) {
+          t = (0.62 + Math.random() * 0.33) * Math.PI;
+        } else {
+          t = (1.05 + Math.random() * 0.33) * Math.PI;
+        }
+        r = 0.22 + Math.random() * 0.60;
+      } else {
+        t = Math.random() * Math.PI * 2;
+        r = 0.08 + Math.random() * 0.42;
+      }
+
+      const p = heartPoint(t);
+      const x = p.x * r;
+      const y = p.y * r;
+
+      const px = width / 2 + x * scale;
+      const py = height / 2 + y * scale;
+
+      const isNarrow = Math.abs(x) < 4.2;
+      const phrase = pickPhrase(isNarrow);
+
+      const lengthFactor = Math.max(0.68, 1.10 - phrase.length * 0.022);
+      const size = baseFont * lengthFactor * (0.82 + Math.random() * 0.20);
+
+      if (tryPlace(px, py, phrase, size, false)) {
+        placedInner++;
+      }
+    }
+
+    // 3. Появление справа налево
+    placedElements.sort((a, b) => (b.px - b.py * 0.25) - (a.px - a.py * 0.25));
+
+    const total = placedElements.length;
+    const revealDuration = 2600;
+
+    placedElements.forEach((item, index) => {
+      const delay = (index / total) * revealDuration;
+      item.el.style.animationDelay = `${delay.toFixed(0)}ms`;
+    });
+
+    // 4. Пульсация, аура и взрыв искр
+    setTimeout(() => {
+      heartContainer.classList.add('beating');
+      heartAura.classList.add('visible', 'beating');
+      spawnBurst(38);
+    }, revealDuration + 500);
+  }
+
+  function startLove() {
+    if (started) return;
+    started = true;
+    terminal.style.display = 'none';
+    loveScreen.style.display = 'flex';
+
+    initBackground();
+    buildHeart();
+  }
+
+  openBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startLove();
+  });
+  terminal.addEventListener('click', startLove);
+</script>
+</body>
+</html>
